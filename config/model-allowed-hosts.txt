@@ -1,0 +1,2 @@
+# Model endpoint explicitly approved by the deployment owner.
+d2go.api.siemens.com.cn

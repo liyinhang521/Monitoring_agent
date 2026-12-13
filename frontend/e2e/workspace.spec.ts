@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+
+test('机器接入即可对话，持续任务按机器分组，答案不显示工具步骤', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  const robots = ['OFFICE-PC', 'LAB-PC'].map((hostname, i) => ({ id: `r${i}`, hostname, name: hostname, status: 'ONLINE', revoked: false, profile: { alias: hostname.toLowerCase() }, capabilities: {}, agent_version: '0.4.0' }));
+  const tasks = [{ id: 't1', title: '每分钟监控 CPU', prompt: '每分钟监控 CPU，返回结果', robot_ids: ['r0'], status: 'RUNNING', assignments: [], plan_mode: 'model', interval_seconds: 60 }];
+  let conversation: { id: string; messages: unknown[]; runs: unknown[] } = { id: 'c1', messages: [], runs: [] };
+  await page.route('**/api/**', async route => {
+    const req = route.request(); const path = new URL(req.url()).pathname;
+    if (path === '/api/bootstrap') return route.fulfill({ json: { initialized: true, version: '0.4.0', model_configured: true } });
+    if (path === '/api/me') return route.fulfill({ json: { id: 'admin', username: 'tester', role: 'admin' } });
+    if (path === '/api/overview') return route.fulfill({ json: { model_configured: true } });
+    if (path === '/api/robots') return route.fulfill({ json: robots });
+    if (path === '/api/tasks') return route.fulfill({ json: tasks });
+    if (path === '/api/conversations') return route.fulfill({ json: conversation.messages.length ? [{ id: 'c1', title: 'CPU 检查' }] : [] });
+    if (path === '/api/chat') {
+      const body = req.postDataJSON(); const targets = body.message.toLowerCase().includes('@all') ? robots : [robots[0]];
+      const persistent = body.message.includes('持续');
+      const runs = targets.map(r => ({ id: `run-${r.id}`, robot_id: r.id, robot_name: r.hostname, alias: r.profile.alias, status: 'COMPLETED', reply: persistent ? '已创建持续任务，开始每分钟监控 CPU。' : '当前 CPU 使用率为 28%，运行正常。', task_id: persistent ? 't1' : undefined, steps: [{ tool: 'cpu.sample', status: 'SUCCESS', data: { value: 28 } }] }));
+      conversation = { id: 'c1', messages: [{ id: 'm1', role: 'user', content: body.message, run_ids: runs.map(r => r.id) }], runs };
+      return route.fulfill({ json: { conversation_id: 'c1', runs } });
+    }
+    if (path === '/api/conversations/c1') return route.fulfill({ json: conversation });
+    if (path === '/api/tasks/t1/control') { tasks[0].status = req.postDataJSON().action === 'pause' ? 'PAUSED' : 'RUNNING'; return route.fulfill({ json: tasks[0] }); }
+    if (path === '/api/tasks/t1/results') return route.fulfill({ json: [{ id: 'e1', received_at: '2026-12-11T08:00:00Z', data: { outcome: 'success', tool_results: [{ tool: 'cpu.sample', data: { value: 28, unit: '%' } }] } }] });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(5);
+  await page.getByRole('textbox', { name: '对话消息' }).fill('@');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.getByRole('option').filter({ hasText: 'office-pc' }).click();
+  await page.getByRole('textbox', { name: '对话消息' }).fill('@office-pc 当前 CPU 使用情况怎么样');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(page.locator('.agent-reply')).toHaveCount(1);
+  await expect(page.locator('.agent-reply')).toContainText('28%');
+  await expect(page.locator('.agent-reply')).not.toContainText('工具');
+  await expect(page.locator('.agent-reply details')).toHaveCount(0);
+  const userAvatar = await page.locator('.workspace-message.user .workspace-avatar').boundingBox();
+  const robotAvatar = await page.locator('.agent-reply .workspace-avatar').first().boundingBox();
+  expect(userAvatar!.x).toBeGreaterThan(robotAvatar!.x + 100);
+  await expect(page.locator('.conversation-list')).toHaveCount(0);
+  const gear = await page.getByRole('button', { name: '设置', exact: true }).boundingBox();
+  expect(gear!.y).toBeGreaterThan(400);
+  await page.screenshot({ path: '../artifacts/console-0.4.0/chat-desktop.png', fullPage: true });
+  await page.reload(); await expect(page.locator('.agent-reply')).toContainText('28%');
+  await page.getByRole('button', { name: '新聊天', exact: true }).click();
+  await page.getByRole('textbox', { name: '对话消息' }).fill('@all 当前 CPU 使用情况怎么样');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(page.locator('.agent-reply')).toHaveCount(2);
+  await page.getByRole('button', { name: '新聊天', exact: true }).click();
+  await page.getByRole('textbox', { name: '对话消息' }).fill('@office-pc 创建持续 CPU 监控任务');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await page.getByRole('button', { name: '查看持续任务', exact: true }).last().click();
+  await expect(page.getByRole('heading', { name: '持续任务', exact: true })).toBeVisible();
+  await expect(page.locator('.machine-task-group')).toHaveCount(2);
+  await expect(page.locator('.machine-task-group').first()).toContainText('OFFICE-PC');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: '暂停 每分钟监控 CPU', exact: true }).click();
+  await expect(page.getByRole('button', { name: '启动 每分钟监控 CPU', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '启动 每分钟监控 CPU', exact: true }).click();
+  await expect(page.getByRole('button', { name: '暂停 每分钟监控 CPU', exact: true })).toBeVisible();
+  await page.screenshot({ path: '../artifacts/console-0.4.0/tasks-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: '../artifacts/console-0.4.0/tasks-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: '打开导航', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: '新聊天', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '对话消息' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  expect(errors).toEqual([]);
+});

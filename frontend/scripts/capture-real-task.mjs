@@ -1,0 +1,43 @@
+import { chromium } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const taskId = process.argv[2];
+const base = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8765';
+const username = process.env.E2E_USERNAME;
+const password = process.env.E2E_PASSWORD;
+if (!taskId || !username || !password) throw new Error('需要任务 ID 及 E2E_USERNAME、E2E_PASSWORD 环境变量。');
+const browser = await chromium.launch();
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
+  const login = await context.request.post(`${base}/api/login`, { data: { username, password } });
+  if (!login.ok()) throw new Error(`测试账号登录失败：${login.status()}`);
+  const page = await context.newPage();
+  const errors = [];
+  const serverErrors = [];
+  const consoleErrors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', entry => { if (entry.type() === 'error') consoleErrors.push(entry.text()); });
+  page.on('response', response => { if (response.url().includes('/api/') && response.status() >= 500) serverErrors.push({ status: response.status(), path: new URL(response.url()).pathname }); });
+  await page.goto(`${base}/#tasks/${encodeURIComponent(taskId)}`);
+  await page.locator('svg.chart').waitFor({ timeout: 45000 });
+  const desktopFits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const folder = resolve('test-results');
+  await mkdir(folder, { recursive: true });
+  await page.screenshot({ path: resolve(folder, 'real-cpu-task-desktop.png'), fullPage: true, animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => { const chart = document.querySelector('svg.chart'); return chart && chart.viewBox.baseVal.width <= innerWidth; });
+  await page.screenshot({ path: resolve(folder, 'real-cpu-task-mobile.png'), fullPage: true, animations: 'disabled' });
+  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const response = await context.request.get(`${base}/api/tasks/${encodeURIComponent(taskId)}/results`);
+  const results = await response.json();
+  const tasksResponse = await context.request.get(`${base}/api/tasks`);
+  if (!response.ok() || !tasksResponse.ok()) throw new Error('Read-only task evidence request failed.');
+  const task = (await tasksResponse.json()).find(task => task.id === taskId);
+  const samples = results.flatMap(record => record.data?.outcome === 'success' && (record.data.execution_phase === undefined || record.data.execution_phase === 'normal') ? (record.data.tool_results ?? []).filter(result => result.tool === 'cpu.sample').map(result => ({ robot_id: record.robot_id, ...result.data })) : []).filter(sample => typeof sample.value === 'number' && Number.isFinite(sample.value) && sample.value >= 0 && sample.value <= 100 && sample.unit === '%' && !Number.isNaN(new Date(sample.collected_at).getTime())).sort((a, b) => new Date(a.collected_at).getTime() - new Date(b.collected_at).getTime());
+  const evidence = { task_id: taskId, captured_at: new Date().toISOString(), task_status: task?.status, assignment_statuses: task?.assignments?.map(assignment => ({ robot_id: assignment.robot_id, status: assignment.status, desired_state: assignment.desired_state })), result_count: results.length, repair_observation_results: results.filter(record => record.data?.execution_phase === 'repair_observation').length, cpu_samples: samples.length, latest_cpu_sample: samples.at(-1), desktop_fits: desktopFits, mobile_fits: fits, browser_errors: errors, console_errors: consoleErrors, server_errors: serverErrors };
+  await writeFile(resolve(folder, 'real-cpu-browser-evidence.json'), JSON.stringify(evidence, null, 2));
+  if (!desktopFits || !fits || errors.length || consoleErrors.length || serverErrors.length || !samples.length) throw new Error('实际任务浏览器校验未全部通过，请查看本地证据。');
+  console.log(JSON.stringify({ verified: true, task_id: taskId, cpu_samples: samples.length, mobile_fits: fits, artifacts: ['real-cpu-task-desktop.png', 'real-cpu-task-mobile.png', 'real-cpu-browser-evidence.json'] }));
+  await context.request.post(`${base}/api/logout`, { data: {} });
+} finally { await browser.close(); }

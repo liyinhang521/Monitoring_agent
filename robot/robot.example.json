@@ -1,0 +1,11 @@
+{
+  "CentralUrl": "https://central.example.internal",
+  "EnrollmentToken": "REPLACE_WITH_ONE_TIME_ENROLLMENT_TOKEN",
+  "StateDirectory": "C:\\ProgramData\\MultiAgentRobot\\default",
+  "ServiceName": "MultiAgentRobot-default",
+  "Name": "Windows Robot",
+  "AllowLoopbackHttp": false,
+  "HeartbeatSeconds": 30,
+  "MaxConcurrency": 5,
+  "MaxCacheBytes": 209715200
+}

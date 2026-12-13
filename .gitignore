@@ -1,0 +1,40 @@
+# 依赖与虚拟环境
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.tsbuildinfo
+
+# 构建产物
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+bin/
+obj/
+robot/**/bin/
+robot/**/obj/
+releases/
+artifacts/
+
+# 运行期数据与凭证
+data/
+.env
+*.db
+*.db-shm
+*.db-wal
+*.pem
+*.key
+*.pfx
+uploads/
+.uploads/
+
+# 临时与归档
+work/
+outputs/
+*.bak
+*.bak-*
+*.log
+*.trx
+test-results/
+TestResults/
