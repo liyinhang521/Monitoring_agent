@@ -116,7 +116,7 @@ if (-not (Test-Path -LiteralPath $installationGuide -PathType Leaf)) { throw 'do
 Copy-Item -LiteralPath $installationGuide -Destination (Join-Path $stage 'README.md')
 Copy-Item -LiteralPath (Join-Path $workspace 'docs\agent-workspace.md') -Destination (Join-Path $stage 'agent-workspace.md')
 Copy-Item -LiteralPath (Join-Path $workspace 'docs\autonomous-console.md') -Destination (Join-Path $stage 'autonomous-console.md')
-Copy-Item -LiteralPath (Join-Path $workspace 'docs\process-query-fix.md') -Destination (Join-Path $stage 'process-query-fix.md')
+Copy-Item -LiteralPath (Join-Path $workspace 'docs\platform-and-robot-architecture.md') -Destination (Join-Path $stage 'platform-and-robot-architecture.md')
 Copy-Item -LiteralPath (Join-Path $workspace 'docs\one-time-desktop-login.md') -Destination (Join-Path $stage 'one-time-desktop-login.md')
 if ($certificate) {
     foreach ($file in Get-ChildItem -LiteralPath $stage -File -Recurse) {

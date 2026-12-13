@@ -17,9 +17,9 @@ def main():
     files += list((ROOT / 'backend/platform_api').glob('*.py'))
     files += list((ROOT / 'frontend/dist').rglob('*'))
     files += [ROOT / 'scripts' / name for name in ('run_server.py', 'Prepare-Platform.ps1', 'Start-Platform.ps1')]
-    files += [ROOT / 'docs' / name for name in ('protocol.md', 'development-validation.md', 'prd-acceptance-mapping.md', 'robot-installation.md', 'implementation-plan.md', 'reboot-command-fix.md')]
-    files += [ROOT / 'docs/agent-workspace.md', ROOT / 'docs/autonomous-console.md', ROOT / 'docs/console-0.4.0-validation.md']
-    files += [ROOT / 'docs/execution-history.md', ROOT / 'docs/platform-and-robot-architecture.md', ROOT / 'docs/task-controls.md', ROOT / 'docs/alert-monitoring.md', ROOT / 'docs/process-query-fix.md', ROOT / 'docs/linux-robot.md', ROOT / 'docs/console-0.5.0.md', ROOT / 'docs/one-time-desktop-login.md']
+    files += [ROOT / 'docs' / name for name in ('protocol.md', 'platform-and-robot-architecture.md', 'robot-installation.md', 'linux-robot.md')]
+    files += [ROOT / 'docs/agent-workspace.md', ROOT / 'docs/autonomous-console.md', ROOT / 'docs/task-controls.md']
+    files += [ROOT / 'docs/execution-history.md', ROOT / 'docs/alert-monitoring.md', ROOT / 'docs/one-time-desktop-login.md']
     files = sorted(p for p in files if p.is_file())
     for path in files:
         if path.suffix in ('.db', '.pem', '.key', '.pfx') or path.name in ('robot.json', 'identity.bin', '.env'):

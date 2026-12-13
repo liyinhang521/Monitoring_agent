@@ -1,20 +1,20 @@
-# Windows Robot 安装与分发
+﻿# Windows Robot 安装与分发
 
-当前机器人应用及安装包版本为 **0.4.1**。安装包名为 `Robot-0.4.1-win-x64.zip`，应用为 `ManagedRobot.exe`。包采用 .NET 10 自包含的 Windows x64 发布方式，目标电脑不需要另外安装 .NET Runtime。新增独立 Agent 工具循环与 `@` 对话功能见 [Agent 对话工作台说明](agent-workspace.md)。目标操作系统、公司端点防护、证书信任和集中分发策略仍须在实际公司环境验收。
+当前机器人应用及安装包版本为 **0.5.1**。安装包名为 `Robot-0.5.1-win-x64.zip`，应用为 `ManagedRobot.exe`。包采用 .NET 10 自包含的 Windows x64 发布方式，目标电脑不需要另外安装 .NET Runtime。Agent 对话与工具能力见 [Agent 对话工作台说明](agent-workspace.md)。
 
-## 本次交付与验证边界
+## 安装包构成
 
-开发包由以下命令生成：
+在项目根目录生成安装包：
 
 ```powershell
-& 'D:\Project\mulit_agent\scripts\Build-RobotPackage.ps1' -Version '0.4.1' -AllowUnsignedDevelopment
+& .\scripts\Build-RobotPackage.ps1 -Version '0.5.1' -AllowUnsignedDevelopment
 ```
 
-输出在 `D:\Project\mulit_agent\releases`：
+输出在 `releases`：
 
-- `Robot-0.4.1-win-x64.zip`：应用、安装脚本、卸载脚本、README 和逐文件 SHA-256 清单。
-- `Robot-0.4.1-win-x64.zip.sha256`：最终 ZIP 的 SHA-256。
-- `Robot-0.4.1-win-x64.zip.build.json`：最终 ZIP 精确字节数、SHA-256、版本、文件数、签名状态和验证边界。
+- `Robot-0.5.1-win-x64.zip`：应用、安装脚本、卸载脚本、README 和逐文件 SHA-256 清单。
+- `Robot-0.5.1-win-x64.zip.sha256`：最终 ZIP 的 SHA-256。
+- `Robot-0.5.1-win-x64.zip.build.json`：最终 ZIP 精确字节数、SHA-256、版本、文件数、签名状态。
 
 构建目录保留在 `artifacts\robot-packages\<版本>-<唯一编号>`，便于检查实际发布文件。重复构建已有版本需要显式 `-Overwrite`，它只覆盖当前工作区 `releases` 内该版本的三个输出文件，不递归删除其他目录。
 
@@ -38,7 +38,7 @@
 
 程序、状态、配置目录和文件的权限限制为 `SYSTEM` 与 `BUILTIN\Administrators`。机器人通过 `--config "<绝对 robot.json 路径>"` 启动；`ServiceName` 在 JSON 中配置。安装器不更改用户登录启动项、不自动提权、不调用 UAC，也不创建用户桌面组件。
 
-SCM 失败恢复固定为：计数重置周期 86400 秒，第一次异常后 60 秒重启服务，第二次 120 秒，后续 300 秒；所有动作均为 `restart` 服务。失败恢复绝不配置成重启操作系统。卸载先关闭非崩溃错误恢复，再正常停止并删除服务。正常维护停止、异常退出及恢复行为需要实机验证。
+SCM 失败恢复固定为：计数重置周期 86400 秒，第一次异常后 60 秒重启服务，第二次 120 秒，后续 300 秒；所有动作均为 `restart` 服务。失败恢复绝不配置成重启操作系统。卸载先关闭非崩溃错误恢复，再正常停止并删除服务。
 
 ## 安装前由集中分发侧准备
 
@@ -50,12 +50,12 @@ SCM 失败恢复固定为：计数重置周期 86400 秒，第一次异常后 60
 以下检查中的 `<从批准渠道取得的64位SHA256>` 必须替换为真实的批准值：
 
 ```powershell
-$zip = 'C:\Deploy\Robot-0.4.1-win-x64.zip'
+$zip = 'C:\Deploy\Robot-0.5.1-win-x64.zip'
 $approvedHash = '<从批准渠道取得的64位SHA256>'
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $approvedHash) {
     throw 'ZIP hash differs from the approved release.'
 }
-Expand-Archive -LiteralPath $zip -DestinationPath 'C:\Deploy\Robot-0.4.1' -ErrorAction Stop
+Expand-Archive -LiteralPath $zip -DestinationPath 'C:\Deploy\Robot-0.5.1' -ErrorAction Stop
 ```
 
 ## 通过受保护 JSON 注册
@@ -90,7 +90,7 @@ Set-Acl -LiteralPath $enrollmentFile -AclObject $acl
 生产安装命令要求已签名的应用与脚本，以及明确的企业证书指纹：
 
 ```powershell
-& 'C:\Deploy\Robot-0.4.1\Install-Robot.ps1' `
+& 'C:\Deploy\Robot-0.5.1\Install-Robot.ps1' `
     -InstanceName 'office01' `
     -JSONEnrollmentFile 'C:\Deploy\Protected\office01-enrollment.json' `
     -PublisherThumbprint '<批准企业证书的40位指纹>'
@@ -99,7 +99,7 @@ Set-Acl -LiteralPath $enrollmentFile -AclObject $acl
 未签名开发包在隔离试验设备上安装的命令：
 
 ```powershell
-& 'C:\Deploy\Robot-0.4.1\Install-Robot.ps1' `
+& 'C:\Deploy\Robot-0.5.1\Install-Robot.ps1' `
     -InstanceName 'office01' `
     -JSONEnrollmentFile 'C:\Deploy\Protected\office01-enrollment.json' `
     -AllowUnsignedDevelopment
@@ -113,7 +113,7 @@ Set-Acl -LiteralPath $enrollmentFile -AclObject $acl
 
 ```powershell
 # $deploymentToken 是集中分发工具提供的 SecureString。
-& 'C:\Deploy\Robot-0.4.1\Install-Robot.ps1' `
+& 'C:\Deploy\Robot-0.5.1\Install-Robot.ps1' `
     -InstanceName 'office01' `
     -CentralUrl 'https://agents.company.example' `
     -EnrollmentToken $deploymentToken `
@@ -142,7 +142,7 @@ Get-Acl -LiteralPath 'C:\ProgramData\MultiAgentRobot\office01\robot.json' |
 默认卸载移除当前实例服务和固定 Program Files 目录，保留 ProgramData 状态、设备身份、任务检查点和配置。运行命令本身授权移除该实例程序文件；其他实例和用户目录不在移除范围。
 
 ```powershell
-& 'C:\Deploy\Robot-0.4.1\Uninstall-Robot.ps1' `
+& 'C:\Deploy\Robot-0.5.1\Uninstall-Robot.ps1' `
     -InstanceName 'office01' `
     -PublisherThumbprint '<批准企业证书的40位指纹>'
 ```
@@ -152,7 +152,7 @@ Get-Acl -LiteralPath 'C:\ProgramData\MultiAgentRobot\office01\robot.json' |
 保留状态后的同机重装不重新注册、不覆盖设备身份，需要显式 `-UseRetainedConfiguration`：
 
 ```powershell
-& 'C:\Deploy\Robot-0.4.1\Install-Robot.ps1' `
+& 'C:\Deploy\Robot-0.5.1\Install-Robot.ps1' `
     -InstanceName 'office01' `
     -UseRetainedConfiguration `
     -PublisherThumbprint '<批准企业证书的40位指纹>'
@@ -165,7 +165,7 @@ Get-Acl -LiteralPath 'C:\ProgramData\MultiAgentRobot\office01\robot.json' |
 使用公司发布身份的 CurrentUser 证书存储中有私钥、处于有效期且具备 Code Signing EKU 的企业证书。私钥不得放入仓库、ZIP 或构建日志。构建参数示例：
 
 ```powershell
-& 'D:\Project\mulit_agent\scripts\Build-RobotPackage.ps1' `
+& .\scripts\Build-RobotPackage.ps1 `
     -SigningCertificateThumbprint '<企业代码签名证书40位指纹>' `
     -TimestampServer 'https://timestamp.company.example'
 ```

@@ -21,7 +21,7 @@ The executable is `robot/bin/Release/net10.0-windows/ManagedRobot.exe`. Copy the
 Copy `robot.example.json` to a protected configuration path and replace its central URL, one-time enrollment token and state directory. Production communication requires HTTPS using Windows TLS validation. Development HTTP is accepted only for a loopback URL with `AllowLoopbackHttp: true`.
 
 ```powershell
-& 'D:\Project\mulit_agent\robot\bin\Release\net10.0-windows\ManagedRobot.exe' --config 'D:\Project\mulit_agent\work\robot-test.json' --foreground --once
+& '.\robot\bin\Release\net10.0-windows\ManagedRobot.exe' --config '.\work\robot-test.json' --foreground --once
 ```
 
 `--foreground` uses the current process identity for isolated integration while keeping the executable windowless. Logs go to the protected state directory. `--once` performs enrollment if needed, one signed heartbeat, candidate planning/registration, one scheduler pass, bounded execution and event upload, then exits. Run it again with the same state directory to receive the newly signed activation. Normal service execution omits both flags and performs independent control, planning, scheduler and upload loops. The service name comes from `ServiceName`.
